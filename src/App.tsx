@@ -1,40 +1,17 @@
 import { useState, useEffect } from 'react';
 import type { 
   ViewMode, 
-  Screening, 
-  FMCEvent, 
-  FilmOriginal, 
-  NewsArticle, 
-  GalleryItem, 
-  TeamMember, 
   DigitalPassData, 
-  StudentProfile, 
-  AdminStats,
-  AboutDocumentaryData
+  StudentProfile
 } from './types';
 import { 
-  getStoredScreenings, 
-  saveStoredScreenings,
-  getStoredOriginals,
-  saveStoredOriginals,
-  getStoredEvents,
-  saveStoredEvents,
-  getStoredGallery,
-  saveStoredGallery,
-  getStoredNews,
-  saveStoredNews,
-  getStoredTeam,
-  saveStoredTeam,
-  getStoredBookings,
+  getStoredBookings, 
   saveStoredBookings,
   getStoredStudentProfile,
-  saveStoredStudentProfile,
-  getStoredAdminStats,
-  saveStoredAdminStats,
-  getStoredAboutDocumentary,
-  saveStoredAboutDocumentary
+  saveStoredStudentProfile
 } from './utils/storage';
 
+import { useSupabaseData } from './hooks/useSupabaseData';
 import { INITIAL_SCREENINGS } from './data/mockData';
 
 
@@ -104,17 +81,35 @@ export function App() {
     return () => window.removeEventListener('popstate', handlePopstate);
   }, []);
 
-  const [screenings, setScreenings] = useState<Screening[]>(getStoredScreenings());
-  const [originals, setOriginals] = useState<FilmOriginal[]>(getStoredOriginals());
-  const [events, setEvents] = useState<FMCEvent[]>(getStoredEvents());
-  const [gallery, setGallery] = useState<GalleryItem[]>(getStoredGallery());
-  const [news] = useState<NewsArticle[]>(getStoredNews());
+  const {
+    screenings,
+    setScreenings,
+    originals,
+    events,
+    setEvents,
+    gallery,
+    news,
+    team,
+    aboutDocData,
+    adminStats,
+    setAdminStats,
+    handleSaveScreening,
+    handleDeleteScreening,
+    handleSaveOriginal,
+    handleDeleteOriginal,
+    handleSaveEvent,
+    handleDeleteEvent,
+    handleSaveGalleryItem,
+    handleDeleteGalleryItem,
+    handleSaveNewsArticle,
+    handleDeleteNewsArticle,
+    handleSaveTeamMember,
+    handleDeleteTeamMember,
+    handleSaveAboutDocData
+  } = useSupabaseData();
 
-  const [team, setTeam] = useState<TeamMember[]>(getStoredTeam());
   const [bookings, setBookings] = useState<DigitalPassData[]>(getStoredBookings());
   const [student, setStudent] = useState<StudentProfile | null>(getStoredStudentProfile());
-  const [adminStats, setAdminStats] = useState<AdminStats>(getStoredAdminStats());
-  const [aboutDocData, setAboutDocData] = useState<AboutDocumentaryData>(getStoredAboutDocumentary());
 
   const [adminUser, setAdminUser] = useState<AdminUser | null>(() => AuthService.getCurrentUser());
   const [welcomeToast, setWelcomeToast] = useState<string | null>(null);
@@ -146,17 +141,9 @@ export function App() {
 
 
 
-  // Sync to local storage
-  useEffect(() => { saveStoredScreenings(screenings); }, [screenings]);
-  useEffect(() => { saveStoredOriginals(originals); }, [originals]);
-  useEffect(() => { saveStoredEvents(events); }, [events]);
-  useEffect(() => { saveStoredGallery(gallery); }, [gallery]);
-  useEffect(() => { saveStoredNews(news); }, [news]);
-  useEffect(() => { saveStoredTeam(team); }, [team]);
+  // Sync bookings & student profile
   useEffect(() => { saveStoredBookings(bookings); }, [bookings]);
   useEffect(() => { saveStoredStudentProfile(student); }, [student]);
-  useEffect(() => { saveStoredAdminStats(adminStats); }, [adminStats]);
-  useEffect(() => { saveStoredAboutDocumentary(aboutDocData); }, [aboutDocData]);
 
 
 
@@ -553,19 +540,21 @@ export function App() {
               bookings={bookings}
               adminStats={adminStats}
               aboutDocData={aboutDocData}
-              onSaveAboutDocData={setAboutDocData}
-              onAddScreening={(newScr) => setScreenings([newScr, ...screenings])}
-              onUpdateScreening={(updatedScr) => setScreenings(prev => prev.map(s => s.id === updatedScr.id ? updatedScr : s))}
-              onSetAllScreenings={(newScreenings) => setScreenings(newScreenings)}
-              onDeleteScreening={(screeningId) => setScreenings(prev => prev.filter(s => s.id !== screeningId))}
-              onSaveOriginal={(org) => setOriginals(prev => prev.some(o => o.id === org.id) ? prev.map(o => o.id === org.id ? org : o) : [org, ...prev])}
-              onDeleteOriginal={(id) => setOriginals(prev => prev.filter(o => o.id !== id))}
-              onSaveEvent={(evt) => setEvents(prev => prev.some(e => e.id === evt.id) ? prev.map(e => e.id === evt.id ? evt : e) : [evt, ...prev])}
-              onDeleteEvent={(id) => setEvents(prev => prev.filter(e => e.id !== id))}
-              onSaveGalleryItem={(item) => setGallery(prev => prev.some(g => g.id === item.id) ? prev.map(g => g.id === item.id ? item : g) : [item, ...prev])}
-              onDeleteGalleryItem={(id) => setGallery(prev => prev.filter(g => g.id !== id))}
-              onSaveTeamMember={(member) => setTeam(prev => prev.some(t => t.id === member.id) ? prev.map(t => t.id === member.id ? member : t) : [member, ...prev])}
-              onDeleteTeamMember={(id) => setTeam(prev => prev.filter(t => t.id !== id))}
+              onSaveAboutDocData={handleSaveAboutDocData}
+              onAddScreening={handleSaveScreening}
+              onUpdateScreening={handleSaveScreening}
+              onSetAllScreenings={(newScreenings) => newScreenings.forEach(handleSaveScreening)}
+              onDeleteScreening={handleDeleteScreening}
+              onSaveOriginal={handleSaveOriginal}
+              onDeleteOriginal={handleDeleteOriginal}
+              onSaveEvent={handleSaveEvent}
+              onDeleteEvent={handleDeleteEvent}
+              onSaveGalleryItem={handleSaveGalleryItem}
+              onDeleteGalleryItem={handleDeleteGalleryItem}
+              onSaveTeamMember={handleSaveTeamMember}
+              onDeleteTeamMember={handleDeleteTeamMember}
+              onSaveNewsArticle={handleSaveNewsArticle}
+              onDeleteNewsArticle={handleDeleteNewsArticle}
               onCheckInPass={handleCheckInPass}
               onExportCSV={handleExportCSV}
             />

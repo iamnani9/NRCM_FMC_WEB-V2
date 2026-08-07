@@ -39,6 +39,7 @@ import {
 
 
 import { compressImageFile } from '../utils/imageCompressor';
+import { uploadFileToStorage } from '../services/storageService';
 import { PRODUCTION_STATUS_CONFIGS, getProductionStatusConfig } from '../utils/productionStatus';
 
 
@@ -1291,13 +1292,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               if (!file) return;
                               setUploadingFounderId(founderKey);
                               try {
-                                const compressed = await compressImageFile(file);
+                                const uploadRes = await uploadFileToStorage(file, 'team');
+                                const imageUrl = uploadRes.url || await compressImageFile(file);
                                 const updatedFounders = aboutDocData.founders.map((founder, i) =>
-                                  i === fIdx ? { ...founder, portraitUrl: compressed } : founder
+                                  i === fIdx ? { ...founder, portraitUrl: imageUrl } : founder
                                 );
                                 onSaveAboutDocData({ ...aboutDocData, founders: updatedFounders });
                               } catch (err) {
-                                console.error('Error compressing founder portrait:', err);
+                                console.error('Error uploading founder portrait:', err);
                               } finally {
                                 setUploadingFounderId(null);
                               }
@@ -1486,8 +1488,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <input type="file" accept="image/*" className="hidden" onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (file) {
-                      const compressed = await compressImageFile(file);
-                      setScreeningForm(prev => ({ ...prev, posterUrl: compressed, bannerUrl: compressed }));
+                      const uploadRes = await uploadFileToStorage(file, 'posters');
+                      const imageUrl = uploadRes.url || await compressImageFile(file);
+                      setScreeningForm(prev => ({ ...prev, posterUrl: imageUrl, bannerUrl: imageUrl }));
                     }
                   }} />
                 </label>
@@ -1560,8 +1563,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         if (file) {
-                          const compressed = await compressImageFile(file);
-                          setOriginalForm(prev => ({ ...prev, posterUrl: compressed, bannerUrl: compressed }));
+                          const uploadRes = await uploadFileToStorage(file, 'posters');
+                          const imageUrl = uploadRes.url || await compressImageFile(file);
+                          setOriginalForm(prev => ({ ...prev, posterUrl: imageUrl, bannerUrl: imageUrl }));
                         }
                       }} 
                     />
@@ -1894,8 +1898,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         if (file) {
-                          const compressed = await compressImageFile(file);
-                          setTeamForm(prev => ({ ...prev, portraitUrl: compressed }));
+                          const uploadRes = await uploadFileToStorage(file, 'team');
+                          const imageUrl = uploadRes.url || await compressImageFile(file);
+                          setTeamForm(prev => ({ ...prev, portraitUrl: imageUrl }));
                         }
                       }} 
                     />

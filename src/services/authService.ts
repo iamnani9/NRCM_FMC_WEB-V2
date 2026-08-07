@@ -1,4 +1,5 @@
 import type { AdminUser, AuthSession, LoginResult } from '../types/auth';
+import { supabase, isSupabaseConfigured } from './supabaseClient';
 
 const SESSION_KEY = 'fmc_admin_session_token';
 const ADMINS_STORAGE_KEY = 'fmc_registered_admins';
@@ -68,38 +69,33 @@ export class AuthService {
     const cleanEmail = emailInput.trim().toLowerCase();
     const cleanPass = passwordInput.trim();
 
-    // Check Supabase Environment variables if configured
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-    if (supabaseUrl && supabaseKey) {
+    // Check Supabase Authentication first if configured
+    if (isSupabaseConfigured()) {
       try {
-        const response = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': supabaseKey
-          },
-          body: JSON.stringify({ email: cleanEmail, password: cleanPass })
+        const { data: sbData, error: sbError } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password: cleanPass
         });
-        const data = await response.json();
-        if (response.ok && data.access_token) {
+
+        if (!sbError && sbData.session && sbData.user) {
           const matchedAdmin = this.getAdmins().find(a => a.email.toLowerCase() === cleanEmail) || {
-            id: `sb_${data.user.id}`,
-            name: data.user.email.split('@')[0],
+            id: `sb_${sbData.user.id}`,
+            name: sbData.user.user_metadata?.name || sbData.user.email?.split('@')[0] || 'Admin User',
             email: cleanEmail,
-            role: 'Super Admin' as const,
-            status: 'active' as const
+            role: (sbData.user.user_metadata?.role as any) || 'Super Admin',
+            status: 'active' as const,
+            avatarUrl: sbData.user.user_metadata?.avatar_url || '/logo.png'
           };
-          this.setSession(matchedAdmin, data.access_token, rememberMe);
+
+          this.setSession(matchedAdmin, sbData.session.access_token, rememberMe);
           return { success: true, user: matchedAdmin };
         }
       } catch (err) {
-        console.warn('Supabase authentication fallback to token provider:', err);
+        console.warn('Supabase authentication login attempt:', err);
       }
     }
 
-    // Local Authorized Administrator Verification
+    // Local Authorized Administrator Verification Fallback
     const admins = this.getAdmins();
     let matchedAdmin = admins.find(a => a.email.toLowerCase() === cleanEmail);
 
@@ -184,7 +180,14 @@ export class AuthService {
     return session ? session.user : null;
   }
 
-  public static logout(): void {
+  public static async logout(): Promise<void> {
+    if (isSupabaseConfigured()) {
+      try {
+        await supabase.auth.signOut();
+      } catch (e) {
+        console.warn('Supabase signout error:', e);
+      }
+    }
     localStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(SESSION_KEY);
   }
